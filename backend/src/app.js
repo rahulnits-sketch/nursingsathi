@@ -1,0 +1,72 @@
+const express = require('express');
+const helmet = require('helmet');
+const compression = require('compression');
+const cors = require('cors');
+const morgan = require('morgan');
+const { rateLimit } = require('express-rate-limit');
+const config = require('./config');
+const { db } = require('./db');
+
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// Logs requests slower than SLOW_MS (handy to find bottlenecks).
+if (process.env.SLOW_MS) {
+  const limit = Number(process.env.SLOW_MS);
+  app.use((req, res, next) => {
+    const t = Date.now();
+    res.on('finish', () => Date.now() - t > limit && console.warn(`[slow] ${Date.now() - t} ms ${req.method} ${req.originalUrl}`));
+    res.on('close', () => !res.writableFinished && console.warn(`[closed early] ${Date.now() - t} ms ${req.method} ${req.originalUrl}`));
+    next();
+  });
+}
+
+app.use(helmet());
+app.use(compression());
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      if (!origin || config.corsOrigin.includes('*') || config.corsOrigin.includes(origin)) return cb(null, true);
+      cb(null, false);
+    },
+  })
+);
+app.use(express.json({ limit: '2mb' }));
+if (config.nodeEnv !== 'production' && process.env.LOG_REQUESTS !== '0') app.use(morgan('dev'));
+
+// A general limit per IP to protect against floods. Normal students never reach it.
+app.use(
+  '/api',
+  rateLimit({
+    windowMs: 60 * 1000,
+    limit: Number(process.env.API_RATE_LIMIT || 300),
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many requests. Please slow down.' },
+  })
+);
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await db.raw('select 1');
+    res.json({ ok: true, db: db.isPg ? 'postgres' : 'sqlite', pid: process.pid });
+  } catch (e) {
+    res.status(500).json({ ok: false });
+  }
+});
+
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/tests', require('./routes/tests').router);
+app.use('/api/admin', require('./routes/admin'));
+app.use('/api', require('./routes/public'));
+
+app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
+
+app.use((err, _req, res, _next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong on the server.' });
+});
+
+module.exports = app;
