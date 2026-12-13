@@ -63,3 +63,33 @@ export const post = (p, body) => api(p, { method: 'POST', body: body ?? {} });
 export const put = (p, body) => api(p, { method: 'PUT', body });
 export const patch = (p, body) => api(p, { method: 'PATCH', body });
 export const del = (p) => api(p, { method: 'DELETE' });
+
+export function fileUrl(u) {
+  if (!u) return '';
+  if (/^https?:\/\//i.test(u)) return u;
+  return `${BASE}${u}`;
+}
+
+export async function uploadPdf(file) {
+  const headers = { Accept: 'application/json', 'Content-Type': 'application/pdf' };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res;
+  try {
+    res = await fetch(`${BASE}/api/admin/uploads/pdf?filename=${encodeURIComponent(file.name || 'notes.pdf')}`, {
+      method: 'POST',
+      headers,
+      body: file,
+    });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your internet and try again.', 0);
+  }
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* empty body */
+  }
+  if (!res.ok) throw new ApiError(data?.error || `Upload failed (${res.status})`, res.status);
+  return data.file;
+}

@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const { rateLimit } = require('express-rate-limit');
 const config = require('./config');
 const { db } = require('./db');
+const storage = require('./storage');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -56,6 +57,15 @@ app.get('/api/health', async (_req, res) => {
   }
 });
 
+app.get('/api/uploads/:file', (req, res) => {
+  const filePath = storage.resolveLocalFile(req.params.file);
+  if (!filePath) return res.status(404).json({ error: 'File not found.' });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.sendFile(filePath);
+});
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/tests', require('./routes/tests').router);
 app.use('/api/admin', require('./routes/admin'));
@@ -65,6 +75,7 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 
 app.use((err, _req, res, _next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Uploaded file is too large (max 25 MB).' });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong on the server.' });
 });

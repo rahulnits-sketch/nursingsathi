@@ -1,12 +1,12 @@
 import { NavLink } from 'react-router-dom';
-import { Home, FileText, Trophy, BookOpen, Briefcase } from 'lucide-react';
+import { Home, FileText, BookOpen, Briefcase, Video } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/tests', label: 'Test Series', icon: FileText, badge: 'Live' },
+  { to: '/classes', label: 'Classes', icon: Video, badge: 'Live' },
+  { to: '/tests', label: 'Test Series', icon: FileText },
+  { to: '/notes', label: 'Notes', icon: BookOpen },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
-  { to: '/ranks', label: 'Ranks', icon: Trophy },
-  { to: '/notes', label: 'High-Yield', icon: BookOpen },
 ];
 
 // Tab bar for phones. On tablets the same links sit in the header instead.

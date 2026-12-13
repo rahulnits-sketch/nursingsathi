@@ -209,12 +209,52 @@ async function ensureSchema() {
       t.increments('id');
       t.string('title', 255).notNullable();
       t.string('subject', 120);
+      t.string('chapter', 160).notNullable().defaultTo('');
       t.string('category', 20).notNullable().defaultTo('clinical'); // clinical | exam
-      t.text('content').notNullable();
+      t.text('content').notNullable().defaultTo('');
       t.text('key_points'); // JSON string[]
+      t.string('pdf_url', 1000).notNullable().defaultTo('');
+      t.string('pdf_name', 255).notNullable().defaultTo('');
+      t.integer('pdf_size').notNullable().defaultTo(0);
+      t.boolean('is_free').notNullable().defaultTo(true);
       t.boolean('is_published').notNullable().defaultTo(true);
       t.integer('sort_order').notNullable().defaultTo(0);
       t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+    });
+  } else {
+    // Migrate existing notes table safely if upgrading from an older database.
+    const addCol = async (col, fn) => {
+      if (!(await db.schema.hasColumn('notes', col))) {
+        await db.schema.alterTable('notes', fn);
+      }
+    };
+    await addCol('chapter', (t) => t.string('chapter', 160).notNullable().defaultTo(''));
+    await addCol('pdf_url', (t) => t.string('pdf_url', 1000).notNullable().defaultTo(''));
+    await addCol('pdf_name', (t) => t.string('pdf_name', 255).notNullable().defaultTo(''));
+    await addCol('pdf_size', (t) => t.integer('pdf_size').notNullable().defaultTo(0));
+    await addCol('is_free', (t) => t.boolean('is_free').notNullable().defaultTo(true));
+  }
+
+  if (!(await s.hasTable('classes'))) {
+    await s.createTable('classes', (t) => {
+      t.increments('id');
+      t.string('title', 255).notNullable();
+      t.string('subject', 120).notNullable().defaultTo('');
+      t.string('chapter', 160).notNullable().defaultTo('');
+      t.string('instructor', 120).notNullable().defaultTo('');
+      t.string('type', 20).notNullable().defaultTo('recorded'); // live | recorded
+      t.string('status', 20).notNullable().defaultTo('recorded'); // upcoming | live | recorded
+      t.string('video_url', 1000).notNullable();
+      t.string('pdf_url', 1000).notNullable().defaultTo('');
+      t.string('pdf_name', 255).notNullable().defaultTo('');
+      t.text('description').notNullable().defaultTo('');
+      t.string('scheduled_at', 40).notNullable().defaultTo('');
+      t.integer('duration_minutes').notNullable().defaultTo(0);
+      t.boolean('is_free').notNullable().defaultTo(true);
+      t.boolean('is_published').notNullable().defaultTo(true);
+      t.integer('sort_order').notNullable().defaultTo(0);
+      t.timestamp('created_at').notNullable().defaultTo(db.fn.now());
+      t.index(['is_published', 'sort_order']);
     });
   }
 

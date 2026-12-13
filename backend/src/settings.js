@@ -25,7 +25,7 @@ const DEFAULT_SITE = {
     { label: 'PYQs', sub: 'Memory Based', icon: 'Clock', color: 'rose', link: '/tests?kind=pyq' },
     { label: 'Study Notes', sub: 'Gold Standard', icon: 'BookOpen', color: 'emerald', link: '/notes' },
     { label: 'Performance', sub: 'Rank & Metrics', icon: 'TrendingUp', color: 'orange', link: '/performance' },
-    { label: 'High-Yield', sub: 'Priority Tips', icon: 'Flame', color: 'pink', link: '/notes?tab=exam' },
+    { label: 'Video Classes', sub: 'Live & Recorded', icon: 'Video', color: 'pink', link: '/classes' },
     { label: 'Explanations', sub: 'Why Wrong?', icon: 'HelpCircle', color: 'sky', link: '/explanations' },
   ],
 

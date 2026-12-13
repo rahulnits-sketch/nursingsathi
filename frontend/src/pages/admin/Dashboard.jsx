@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Users, FileCheck2, ClipboardList, Briefcase, BookOpen, Bell, Plus } from 'lucide-react';
+import { Users, FileCheck2, ClipboardList, Briefcase, BookOpen, Bell, Plus, Video } from 'lucide-react';
 import { useApi } from '../../lib/hooks';
 import { timeAgo } from '../../lib/format';
 import { Loader, ErrorBox } from '../../components/ui';
@@ -29,7 +29,7 @@ export default function Dashboard() {
       color: 'bg-amber-500',
       to: '/admin/jobs',
     },
-    { label: 'Notes', value: d.notes, sub: 'high-yield notes', icon: BookOpen, color: 'bg-pink-600', to: '/admin/notes' },
+    { label: 'Notes & PDFs', value: d.notes, sub: `${d.classes || 0} classes`, icon: BookOpen, color: 'bg-pink-600', to: '/admin/notes' },
   ];
   return (
     <>
@@ -48,7 +48,10 @@ export default function Dashboard() {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <Link to="/admin/jobs?new=1" className="btn-primary">
+        <Link to="/admin/classes" className="btn-primary">
+          <Video className="h-4 w-4" /> Manage classes
+        </Link>
+        <Link to="/admin/jobs?new=1" className="btn-light">
           <Plus className="h-4 w-4" /> Add job alert
         </Link>
         <Link to="/admin/notifications" className="btn-light">

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Award, Bell, LogIn, Briefcase, Megaphone, ClipboardList, ExternalLink, X, Shield } from 'lucide-react';
+import { Award, Bell, LogIn, Briefcase, Megaphone, ClipboardList, ExternalLink, X, Shield, Video, Trophy } from 'lucide-react';
 import { useSite } from '../lib/site';
 import { useAuth } from '../lib/auth';
 import { useNotifications } from '../lib/notifications';
 import { timeAgo } from '../lib/format';
 import { NAV_ITEMS } from './BottomNav';
 
-const typeIcon = { job: Briefcase, general: Megaphone, test: ClipboardList };
+const typeIcon = { job: Briefcase, general: Megaphone, test: ClipboardList, class: Video };
+const DESKTOP_NAV = [...NAV_ITEMS, { to: '/ranks', label: 'Ranks', icon: Trophy }];
 
 function NotificationPanel({ onClose }) {
   const { list } = useNotifications();
@@ -140,7 +141,7 @@ export default function Header() {
         </Link>
 
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-1 md:flex">
-          {NAV_ITEMS.map((n) => (
+          {DESKTOP_NAV.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}

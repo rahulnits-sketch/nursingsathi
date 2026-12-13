@@ -7,7 +7,7 @@ import { Loader, ErrorBox } from '../../components/ui';
 import Icon, { ICONS, COLORS } from '../../components/Icon';
 import { Field, Toggle, TagsInput, ConfirmButton, PageTitle, useToast } from '../../components/admin/ui';
 
-const LINK_HINTS = ['/tests', '/tests?kind=pyq', '/notes', '/notes?tab=exam', '/performance', '/explanations', '/jobs', '/ranks'];
+const LINK_HINTS = ['/classes', '/tests', '/tests?kind=pyq', '/notes', '/performance', '/explanations', '/jobs', '/ranks'];
 
 function Section({ title, sub, children }) {
   return (

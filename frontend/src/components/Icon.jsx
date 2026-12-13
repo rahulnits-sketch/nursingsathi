@@ -17,6 +17,10 @@ import {
   Target,
   ClipboardList,
   Megaphone,
+  Video,
+  PlayCircle,
+  Radio,
+  FileText,
 } from 'lucide-react';
 
 // Icons the admin can pick for home-page tiles.
@@ -39,6 +43,10 @@ export const ICONS = {
   Target,
   ClipboardList,
   Megaphone,
+  Video,
+  PlayCircle,
+  Radio,
+  FileText,
 };
 
 export const COLORS = {

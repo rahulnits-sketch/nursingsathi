@@ -19,4 +19,11 @@ module.exports = {
   // Number of worker processes. 0 = one per CPU core.
   workers: env.WEB_CONCURRENCY === undefined ? 1 : Number(env.WEB_CONCURRENCY),
   cacheTtlSeconds: Number(env.CACHE_TTL_SECONDS || 30),
+  uploadDir: env.UPLOAD_DIR || './data/uploads',
+  s3Endpoint: (env.S3_ENDPOINT || '').replace(/\/$/, ''),
+  s3Bucket: env.S3_BUCKET || '',
+  s3Region: env.S3_REGION || 'auto',
+  s3AccessKeyId: env.S3_ACCESS_KEY_ID || '',
+  s3SecretAccessKey: env.S3_SECRET_ACCESS_KEY || '',
+  s3PublicUrl: (env.S3_PUBLIC_URL || '').replace(/\/$/, ''),
 };

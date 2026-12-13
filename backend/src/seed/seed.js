@@ -57,6 +57,7 @@ async function seedContent() {
       await trx('notes').insert({
         title: q.topic,
         subject: q.subject,
+        chapter: 'Priority Clinical Concepts',
         category: 'clinical',
         content: q.priorityNursingTip,
         key_points: db.toJson(q.highYieldKeyPoints.slice(0, 6)),
@@ -66,6 +67,7 @@ async function seedContent() {
       await trx('notes').insert({
         title: `${q.topic} — exam tip`,
         subject: q.subject,
+        chapter: 'Quick Revision Notes',
         category: 'exam',
         content: q.examTip,
         key_points: db.toJson([]),
@@ -134,9 +136,46 @@ async function seedContent() {
   console.log('[seed] starter content added');
 }
 
+async function seedClasses() {
+  const hasClasses = await db('classes').first('id');
+  if (hasClasses || process.env.SEED_SAMPLE_DATA === '0') return;
+  await db('classes').insert([
+    {
+      title: 'Sample Class: NORCET Fluid & Electrolyte Balance',
+      subject: 'Medical-Surgical Nursing',
+      chapter: 'Fluid & Electrolytes',
+      instructor: 'Nurse Sathi Faculty',
+      type: 'recorded',
+      status: 'recorded',
+      video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      description: 'Sample recorded video class. Replace or delete this from Admin → Video Classes.',
+      duration_minutes: 45,
+      is_free: true,
+      is_published: true,
+      sort_order: 0,
+    },
+    {
+      title: 'Sample Live Session: Pharmacology Antidotes Marathon',
+      subject: 'Pharmacology',
+      chapter: 'Emergency Drugs & Antidotes',
+      instructor: 'Nurse Sathi Faculty',
+      type: 'live',
+      status: 'upcoming',
+      video_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      description: 'Sample upcoming live class. Paste your YouTube Live, Vimeo, or Zoom link from Admin → Video Classes.',
+      scheduled_at: new Date(Date.now() + 864e5).toISOString().slice(0, 16),
+      duration_minutes: 60,
+      is_free: true,
+      is_published: true,
+      sort_order: 1,
+    },
+  ]);
+}
+
 async function seedIfEmpty() {
   await ensureAdmin();
   await seedContent();
+  await seedClasses();
 }
 
 module.exports = { seedIfEmpty };

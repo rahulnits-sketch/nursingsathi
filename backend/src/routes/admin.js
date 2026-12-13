@@ -1,9 +1,11 @@
 // Admin-only routes. Everything on the site can be changed from here.
-const router = require('express').Router();
+const express = require('express');
+const router = express.Router();
 const { z } = require('zod');
 const { db } = require('../db');
 const S = require('../serialize');
 const cache = require('../cache');
+const storage = require('../storage');
 const { ah, validate, paging, slugify } = require('../middleware/helpers');
 const { requireAdmin, forgetStatus, hashPassword } = require('../middleware/auth');
 const { getSite, saveSite, DEFAULT_SITE } = require('../settings');
@@ -43,6 +45,7 @@ router.get(
       questions: await c('questions'),
       attempts: await c('attempts'),
       notes: await c('notes'),
+      classes: await c('classes'),
       jobs: await c('jobs'),
       notifications: await c('notifications'),
       newUsersThisWeek: Number(newUsers.c),
@@ -406,22 +409,62 @@ router.get(
   })
 );
 
+// ---------- PDF Uploads ----------
+const pdfUrlSchema = z
+  .string()
+  .trim()
+  .max(1000)
+  .optional()
+  .default('')
+  .refine(
+    (v) => !v || v.startsWith('/api/uploads/') || /^https?:\/\//i.test(v),
+    'PDF link must be an uploaded PDF or start with http(s)://'
+  );
+
+router.post(
+  '/uploads/pdf',
+  express.raw({ type: 'application/pdf', limit: '25mb' }),
+  ah(async (req, res) => {
+    try {
+      const file = await storage.savePdf(req.body, req.query.filename);
+      res.status(201).json({ file });
+    } catch (e) {
+      res.status(400).json({ error: e.message || 'Invalid PDF upload.' });
+    }
+  })
+);
+
 // ---------- Notes ----------
-const noteSchema = z.object({
-  title: z.string().trim().min(2).max(255),
-  subject: z.string().max(120).optional().default(''),
-  category: z.enum(['clinical', 'exam']).default('clinical'),
-  content: z.string().trim().min(1).max(20000),
-  keyPoints: z.array(z.string().max(1000)).default([]),
-  isPublished: z.boolean().default(true),
-  sortOrder: z.number().int().default(0),
-});
+const noteSchema = z
+  .object({
+    title: z.string().trim().min(2).max(255),
+    subject: z.string().trim().max(120).optional().default(''),
+    chapter: z.string().trim().max(160).optional().default(''),
+    category: z.enum(['clinical', 'exam']).default('clinical'),
+    content: z.string().trim().max(20000).optional().default(''),
+    keyPoints: z.array(z.string().max(1000)).default([]),
+    pdfUrl: pdfUrlSchema,
+    pdfName: z.string().trim().max(255).optional().default(''),
+    pdfSize: z.number().int().min(0).optional().default(0),
+    isFree: z.boolean().default(true),
+    isPublished: z.boolean().default(true),
+    sortOrder: z.number().int().default(0),
+  })
+  .refine((n) => n.content.trim().length > 0 || n.pdfUrl.trim().length > 0, {
+    message: 'Add note text or upload a PDF.',
+    path: ['content'],
+  });
 const noteRow = (b) => ({
   title: b.title,
   subject: b.subject,
+  chapter: b.chapter,
   category: b.category,
-  content: b.content,
+  content: b.content || '',
   key_points: db.toJson(b.keyPoints.filter((s) => s.trim())),
+  pdf_url: b.pdfUrl || '',
+  pdf_name: b.pdfUrl ? b.pdfName || 'notes.pdf' : '',
+  pdf_size: b.pdfUrl ? b.pdfSize || 0 : 0,
+  is_free: b.isFree,
   is_published: b.isPublished,
   sort_order: b.sortOrder,
 });
@@ -452,7 +495,13 @@ router.put(
   validate(noteSchema),
   ah(async (req, res) => {
     const id = Number(req.params.id);
-    if (!(await db('notes').where({ id }).update(noteRow(req.body)))) return res.status(404).json({ error: 'Note not found.' });
+    const existing = await db('notes').where({ id }).first();
+    if (!existing) return res.status(404).json({ error: 'Note not found.' });
+    const nextRow = noteRow(req.body);
+    await db('notes').where({ id }).update(nextRow);
+    if (existing.pdf_url && existing.pdf_url !== nextRow.pdf_url) {
+      await storage.deleteManagedPdf(existing.pdf_url);
+    }
     cache.clear('notes:');
     res.json({ note: S.note(await db('notes').where({ id }).first()) });
   })
@@ -460,10 +509,117 @@ router.put(
 router.delete(
   '/notes/:id',
   ah(async (req, res) => {
-    await db('notes')
-      .where({ id: Number(req.params.id) })
-      .del();
-    cache.clear('notes:');
+    const id = Number(req.params.id);
+    const existing = await db('notes').where({ id }).first();
+    if (existing) {
+      await db('notes').where({ id }).del();
+      await storage.deleteManagedPdf(existing.pdf_url);
+      cache.clear('notes:');
+    }
+    res.json({ ok: true });
+  })
+);
+
+// ---------- Video & Live Classes ----------
+const classSchema = z.object({
+  title: z.string().trim().min(2).max(255),
+  subject: z.string().trim().max(120).optional().default(''),
+  chapter: z.string().trim().max(160).optional().default(''),
+  instructor: z.string().trim().max(120).optional().default(''),
+  type: z.enum(['live', 'recorded']).default('recorded'),
+  status: z.enum(['upcoming', 'live', 'recorded']).default('recorded'),
+  videoUrl: z
+    .string()
+    .trim()
+    .url()
+    .max(1000)
+    .refine((u) => /^https?:\/\//i.test(u), 'Video link must start with http:// or https://'),
+  pdfUrl: pdfUrlSchema,
+  pdfName: z.string().trim().max(255).optional().default(''),
+  description: z.string().max(10000).optional().default(''),
+  scheduledAt: z.string().trim().max(40).optional().default(''),
+  durationMinutes: z.number().int().min(0).max(1000).default(0),
+  isFree: z.boolean().default(true),
+  isPublished: z.boolean().default(true),
+  sortOrder: z.number().int().default(0),
+  notifyUsers: z.boolean().default(false),
+});
+const classRow = (b) => ({
+  title: b.title,
+  subject: b.subject,
+  chapter: b.chapter,
+  instructor: b.instructor,
+  type: b.type,
+  status: b.status,
+  video_url: b.videoUrl,
+  pdf_url: b.pdfUrl || '',
+  pdf_name: b.pdfUrl ? b.pdfName || 'class-notes.pdf' : '',
+  description: b.description || '',
+  scheduled_at: b.scheduledAt || '',
+  duration_minutes: b.durationMinutes || 0,
+  is_free: b.isFree,
+  is_published: b.isPublished,
+  sort_order: b.sortOrder,
+});
+
+async function notifyClass(b, prefix = 'New class') {
+  const parts = [b.subject, b.chapter, b.instructor].filter(Boolean);
+  await db('notifications').insert({
+    type: 'class',
+    title: `${prefix}: ${b.title}`,
+    message: parts.join(' • ') || 'Watch in Video & Live Classes',
+    link: '/classes',
+    link_label: 'Open classes',
+  });
+  cache.clear('notifications:');
+}
+
+router.get(
+  '/classes',
+  ah(async (_req, res) =>
+    res.json({
+      classes: (await db('classes').orderBy([{ column: 'sort_order' }, { column: 'id', order: 'desc' }])).map((c) => S.classItem(c, true)),
+    })
+  )
+);
+router.post(
+  '/classes',
+  validate(classSchema),
+  ah(async (req, res) => {
+    const [row] = await db('classes').insert(classRow(req.body)).returning('id');
+    const id = idOf(row);
+    if (req.body.notifyUsers && req.body.isPublished) await notifyClass(req.body);
+    cache.clear('classes:');
+    res.status(201).json({ classItem: S.classItem(await db('classes').where({ id }).first(), true) });
+  })
+);
+router.put(
+  '/classes/:id',
+  validate(classSchema),
+  ah(async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = await db('classes').where({ id }).first();
+    if (!existing) return res.status(404).json({ error: 'Class not found.' });
+    const nextRow = classRow(req.body);
+    await db('classes').where({ id }).update(nextRow);
+    if (existing.pdf_url && existing.pdf_url !== nextRow.pdf_url) {
+      await storage.deleteManagedPdf(existing.pdf_url);
+    }
+    if (req.body.notifyUsers && req.body.isPublished) await notifyClass(req.body, 'Class updated');
+    cache.clear('classes:');
+    res.json({ classItem: S.classItem(await db('classes').where({ id }).first(), true) });
+  })
+);
+router.delete(
+  '/classes/:id',
+  ah(async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = await db('classes').where({ id }).first();
+    if (existing) {
+      await db('classes').where({ id }).del();
+      await storage.deleteManagedPdf(existing.pdf_url);
+      cache.clear('classes:');
+    }
     res.json({ ok: true });
   })
 );
@@ -577,7 +733,7 @@ router.delete(
 
 // ---------- Notifications ----------
 const notifSchema = z.object({
-  type: z.enum(['general', 'job', 'test']).default('general'),
+  type: z.enum(['general', 'job', 'test', 'class']).default('general'),
   title: z.string().trim().min(2).max(255),
   message: z.string().max(2000).optional().default(''),
   link: z

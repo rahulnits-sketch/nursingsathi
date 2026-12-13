@@ -14,6 +14,7 @@ const Result = lazy(() => import('./pages/user/Result').then((m) => ({ default: 
 const Solutions = lazy(() => import('./pages/user/Result').then((m) => ({ default: m.Solutions })));
 const Ranks = lazy(() => import('./pages/user/Ranks'));
 const Notes = lazy(() => import('./pages/user/Notes'));
+const Classes = lazy(() => import('./pages/user/Classes'));
 const Jobs = lazy(() => import('./pages/user/Jobs').then((m) => ({ default: m.Jobs })));
 const JobDetail = lazy(() => import('./pages/user/Jobs').then((m) => ({ default: m.JobDetail })));
 const Login = lazy(() => import('./pages/user/Auth').then((m) => ({ default: m.Login })));
@@ -72,6 +73,7 @@ export default function App() {
           <Route path="tests" element={<Tests />} />
           <Route path="ranks" element={<Ranks />} />
           <Route path="notes" element={<Notes />} />
+          <Route path="classes" element={<Classes />} />
           <Route path="jobs" element={<Jobs />} />
           <Route path="jobs/:id" element={<JobDetail />} />
           <Route path="login" element={<Login />} />

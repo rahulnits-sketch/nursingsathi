@@ -118,13 +118,39 @@ router.get(
       return rows.map(S.note);
     });
     let list = all;
-    const { category, q } = req.query;
+    const { category, subject, chapter, q } = req.query;
     if (category && category !== 'all') list = list.filter((n) => n.category === category);
+    if (subject && subject !== 'All') list = list.filter((n) => n.subject.toLowerCase() === String(subject).toLowerCase());
+    if (chapter && chapter !== 'All') list = list.filter((n) => n.chapter.toLowerCase() === String(chapter).toLowerCase());
     if (q) {
       const s = String(q).toLowerCase();
-      list = list.filter((n) => [n.title, n.subject, n.content, ...n.keyPoints].join(' ').toLowerCase().includes(s));
+      list = list.filter((n) => [n.title, n.subject, n.chapter, n.content, ...n.keyPoints].join(' ').toLowerCase().includes(s));
     }
     res.json({ notes: list });
+  })
+);
+
+// ---------- Video & Live Classes ----------
+router.get(
+  '/classes',
+  optionalAuth,
+  ah(async (req, res) => {
+    const rows = await cache.wrap('classes:published', async () => {
+      return db('classes')
+        .where({ is_published: true })
+        .orderBy([{ column: 'sort_order' }, { column: 'id', order: 'desc' }]);
+    });
+    const canWatch = Boolean(req.user);
+    let list = rows.map((r) => S.classItem(r, canWatch));
+    const { type, status, subject, q } = req.query;
+    if (type && type !== 'all') list = list.filter((c) => c.type === type);
+    if (status && status !== 'all') list = list.filter((c) => c.status === status);
+    if (subject && subject !== 'All') list = list.filter((c) => c.subject.toLowerCase() === String(subject).toLowerCase());
+    if (q) {
+      const s = String(q).toLowerCase();
+      list = list.filter((c) => [c.title, c.subject, c.chapter, c.instructor, c.description].join(' ').toLowerCase().includes(s));
+    }
+    res.json({ classes: list });
   })
 );
 

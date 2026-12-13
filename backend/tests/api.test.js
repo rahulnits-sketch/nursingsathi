@@ -50,6 +50,7 @@ async function main() {
       PORT: String(PORT),
       DATABASE_URL: process.env.TEST_DATABASE_URL || '',
       SQLITE_FILE: path.join(tmp, 'test.db'),
+      UPLOAD_DIR: path.join(tmp, 'uploads'),
       ADMIN_EMAIL: 'admin@test.in',
       ADMIN_PASSWORD: 'Admin@123',
       LOG_REQUESTS: '0',
@@ -351,17 +352,95 @@ async function main() {
   await call('DELETE', `/admin/questions/${qid}`, undefined, adminToken);
   await call('DELETE', `/admin/tests/${newTest}`, undefined, adminToken);
 
+  const badPdf = await fetch(`${BASE}/admin/uploads/pdf?filename=bad.pdf`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/pdf' },
+    body: Buffer.from('not a pdf'),
+  });
+  assert.equal(badPdf.status, 400);
+
+  const upPdf = await fetch(`${BASE}/admin/uploads/pdf?filename=Cardiac%20Notes.pdf`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/pdf' },
+    body: Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF'),
+  });
+  assert.equal(upPdf.status, 201);
+  const pdfFile = (await upPdf.json()).file;
+  assert(pdfFile.url.startsWith('/api/uploads/'));
+
+  const fetchedPdf = await fetch(`http://localhost:${PORT}${pdfFile.url}`);
+  assert.equal(fetchedPdf.status, 200);
+  assert.equal(fetchedPdf.headers.get('content-type'), 'application/pdf');
+
   r = await call(
     'POST',
     '/admin/notes',
-    { title: 'Shock', content: 'Signs of shock', keyPoints: ['Low BP'], category: 'exam' },
+    {
+      title: 'Shock',
+      subject: 'MSN',
+      chapter: 'Emergency Care',
+      content: 'Signs of shock',
+      keyPoints: ['Low BP'],
+      pdfUrl: pdfFile.url,
+      pdfName: pdfFile.name,
+      pdfSize: pdfFile.size,
+      category: 'exam',
+    },
     adminToken
   );
+  assert.equal(r.status, 201);
   const noteId = r.data.note.id;
-  r = await call('GET', '/notes?q=shock');
+  assert.equal(r.data.note.chapter, 'Emergency Care');
+  r = await call('GET', '/notes?q=emergency');
   assert.equal(r.data.notes.length, 1);
+  assert.equal(r.data.notes[0].pdfUrl, pdfFile.url);
   await call('DELETE', `/admin/notes/${noteId}`, undefined, adminToken);
-  ok('admin adds and deletes notes');
+  const deletedPdf = await fetch(`http://localhost:${PORT}${pdfFile.url}`);
+  assert.equal(deletedPdf.status, 404);
+  ok('admin uploads PDF, adds chapter notes, and deletes note + PDF');
+
+  r = await call(
+    'POST',
+    '/admin/classes',
+    {
+      title: 'Cardiac Emergencies Live',
+      subject: 'MSN',
+      chapter: 'Cardiology',
+      instructor: 'Faculty',
+      type: 'live',
+      status: 'live',
+      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      notifyUsers: true,
+    },
+    adminToken
+  );
+  assert.equal(r.status, 201);
+  const classId = r.data.classItem.id;
+  r = await call('GET', '/classes');
+  const guestCls = r.data.classes.find((c) => c.id === classId);
+  assert.equal(guestCls.locked, true);
+  assert.equal(guestCls.videoUrl, '');
+  r = await call('GET', '/classes', undefined, userToken);
+  const userCls = r.data.classes.find((c) => c.id === classId);
+  assert.equal(userCls.locked, false);
+  assert.equal(userCls.videoUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  r = await call(
+    'PUT',
+    `/admin/classes/${classId}`,
+    {
+      title: 'Cardiac Emergencies Recorded',
+      subject: 'MSN',
+      chapter: 'Cardiology',
+      type: 'recorded',
+      status: 'recorded',
+      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    },
+    adminToken
+  );
+  assert.equal(r.status, 200);
+  assert.equal(r.data.classItem.status, 'recorded');
+  await call('DELETE', `/admin/classes/${classId}`, undefined, adminToken);
+  ok('admin creates, edits, deletes classes; guests see locked state');
 
   r = await call(
     'PUT',
@@ -429,7 +508,12 @@ main()
     console.error(e.stack);
     process.exitCode = 1;
   })
-  .finally(() => {
-    server?.kill();
-    fs.rmSync(tmp, { recursive: true, force: true });
+  .finally(async () => {
+    if (server && server.exitCode === null) {
+      server.kill();
+      await new Promise((r) => server.once('exit', r));
+    }
+    try {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    } catch {}
   });

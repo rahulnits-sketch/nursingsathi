@@ -13,6 +13,7 @@ import {
   Menu,
   LogOut,
   X,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../../lib/auth';
 import { useTitle } from '../../lib/hooks';
@@ -22,6 +23,7 @@ import UsersPage from './Users';
 import TestsPage from './Tests';
 import QuestionsPage from './Questions';
 import NotesPage from './Notes';
+import ClassesPage from './Classes';
 import JobsPage from './Jobs';
 import NotificationsPage from './Notifications';
 import AttemptsPage from './Attempts';
@@ -29,10 +31,11 @@ import SettingsPage from './Settings';
 
 const nav = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/classes', label: 'Video Classes', icon: Video },
+  { to: '/admin/notes', label: 'Notes & PDFs', icon: BookOpen },
+  { to: '/admin/tests', label: 'Tests & Questions', icon: FileCheck2 },
   { to: '/admin/jobs', label: 'Job Alerts', icon: Briefcase },
   { to: '/admin/notifications', label: 'Notifications', icon: Bell },
-  { to: '/admin/tests', label: 'Tests & Questions', icon: FileCheck2 },
-  { to: '/admin/notes', label: 'Notes', icon: BookOpen },
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/attempts', label: 'Results', icon: BarChart3 },
   { to: '/admin/settings', label: 'Site Settings', icon: Settings },
@@ -142,6 +145,7 @@ export default function AdminApp() {
               <Route path="users" element={<UsersPage />} />
               <Route path="tests" element={<TestsPage />} />
               <Route path="tests/:id" element={<QuestionsPage />} />
+              <Route path="classes" element={<ClassesPage />} />
               <Route path="notes" element={<NotesPage />} />
               <Route path="jobs" element={<JobsPage />} />
               <Route path="notifications" element={<NotificationsPage />} />

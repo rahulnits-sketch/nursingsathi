@@ -88,12 +88,40 @@ function note(n) {
     id: n.id,
     title: n.title,
     subject: n.subject || '',
+    chapter: n.chapter || '',
     category: n.category,
-    content: n.content,
+    content: n.content || '',
     keyPoints: db.fromJson(n.key_points, []),
+    pdfUrl: n.pdf_url || '',
+    pdfName: n.pdf_name || '',
+    pdfSize: Number(n.pdf_size || 0),
+    isFree: n.is_free === undefined ? true : bool(n.is_free),
     isPublished: bool(n.is_published),
     sortOrder: n.sort_order,
     createdAt: n.created_at,
+  };
+}
+
+function classItem(c, withLinks = true) {
+  return {
+    id: c.id,
+    title: c.title,
+    subject: c.subject || '',
+    chapter: c.chapter || '',
+    instructor: c.instructor || '',
+    type: c.type || 'recorded',
+    status: c.status || 'recorded',
+    videoUrl: withLinks ? c.video_url || '' : '',
+    pdfUrl: withLinks ? c.pdf_url || '' : '',
+    pdfName: c.pdf_name || '',
+    locked: !withLinks,
+    description: c.description || '',
+    scheduledAt: c.scheduled_at || '',
+    durationMinutes: Number(c.duration_minutes || 0),
+    isFree: c.is_free === undefined ? true : bool(c.is_free),
+    isPublished: bool(c.is_published),
+    sortOrder: Number(c.sort_order || 0),
+    createdAt: c.created_at,
   };
 }
 
@@ -134,4 +162,4 @@ function notification(n) {
   };
 }
 
-module.exports = { user, test, question, questionToRow, note, job, notification, bool };
+module.exports = { user, test, question, questionToRow, note, classItem, job, notification, bool };
